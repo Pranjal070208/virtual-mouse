@@ -1,0 +1,96 @@
+import os
+from docx import Document
+from PIL import Image
+import pytesseract
+import io
+
+# Set the Tesseract path (update this if your installation path is different)
+pytesseract.pytesseract.tesseract_cmd = r'C:\Program Files\Tesseract-OCR\tesseract.exe'
+
+def extract_text_from_docx_images(docx_path):
+    """
+    Extract text from images in a DOCX file.
+    Each image is assumed to be on a separate page.
+    
+    Args:
+        docx_path: Path to the DOCX file
+    
+    Returns:
+        List of dictionaries containing page number, image index, and extracted text
+    """
+    # Load the document
+    doc = Document(docx_path)
+    
+    results = []
+    image_counter = 0
+    
+    # Iterate through all relationships to find images
+    for rel in doc.part.rels.values():
+        if "image" in rel.target_ref:
+            image_counter += 1
+            
+            try:
+                # Get image data
+                image_data = rel.target_part.blob
+                
+                # Convert to PIL Image
+                image = Image.open(io.BytesIO(image_data))
+                
+                # Perform OCR on the image
+                text = pytesseract.image_to_string(image)
+                
+                results.append({
+                    'page': image_counter,
+                    'image_index': image_counter,
+                    'text': text.strip()
+                })
+                
+                print(f"\n--- Page {image_counter} ---")
+                print(text.strip())
+                
+            except Exception as e:
+                print(f"Error processing image {image_counter}: {str(e)}")
+                results.append({
+                    'page': image_counter,
+                    'image_index': image_counter,
+                    'text': f"Error: {str(e)}"
+                })
+    
+    return results
+
+def save_results_to_file(results, output_path):
+    """
+    Save extracted text to a text file.
+    
+    Args:
+        results: List of result dictionaries
+        output_path: Path to save the output file
+    """
+    with open(output_path, 'w', encoding='utf-8') as f:
+        for result in results:
+            f.write(f"\n{'='*50}\n")
+            f.write(f"Page {result['page']}\n")
+            f.write(f"{'='*50}\n")
+            f.write(result['text'])
+            f.write("\n")
+    
+    print(f"\nResults saved to: {output_path}")
+
+# Example usage
+if __name__ == "__main__":
+    # Specify your DOCX file path (use raw string r"" or forward slashes)
+    docx_file = r"C:\Users\lenovo\Downloads\project.docx"
+    
+    # Check if file exists
+    if not os.path.exists(docx_file):
+        print(f"Error: File '{docx_file}' not found!")
+        print("Please update the 'docx_file' variable with your file path.")
+    else:
+        # Extract text from images
+        results = extract_text_from_docx_images(docx_file)
+        
+        # Save results to a text file
+        output_file = "extracted_text.txt"
+        save_results_to_file(results, output_file)
+        
+        print(f"\nTotal images processed: {len(results)}")
